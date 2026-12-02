@@ -51,6 +51,8 @@ void loadVoxelConfig(rclcpp::Node::SharedPtr &node, VoxelMapConfig &voxel_config
   node->declare_parameter<bool>("local_map.map_sliding_en", false);
   node->declare_parameter<int>("local_map.half_map_size", 100);
   node->declare_parameter<double>("local_map.sliding_thresh", 8.0);
+  node->declare_parameter<bool>("lru_config.lru_en", false);
+  node->declare_parameter<int>("lru_config.lru_size", 1000000);
 
   // get parameter
   node->get_parameter("publish.pub_plane_en", voxel_config.is_pub_plane_map_);
@@ -66,6 +68,8 @@ void loadVoxelConfig(rclcpp::Node::SharedPtr &node, VoxelMapConfig &voxel_config
   node->get_parameter("local_map.map_sliding_en", voxel_config.map_sliding_en);
   node->get_parameter("local_map.half_map_size", voxel_config.half_map_size);
   node->get_parameter("local_map.sliding_thresh", voxel_config.sliding_thresh);
+  node->get_parameter("lru_config.lru_en", voxel_config.lru_en);
+  node->get_parameter("lru_config.lru_size", voxel_config.lru_size);
 }
 
 void VoxelOctoTree::init_plane(const std::vector<pointWithVar> &points, VoxelPlane *plane)
@@ -586,6 +590,7 @@ void VoxelMapManager::BuildVoxelMap()
     {
       voxel_map_[position]->temp_points_.push_back(p_v);
       voxel_map_[position]->new_points_++;
+      lruTouch(position);
     }
     else
     {
@@ -598,6 +603,7 @@ void VoxelMapManager::BuildVoxelMap()
       voxel_map_[position]->temp_points_.push_back(p_v);
       voxel_map_[position]->new_points_++;
       voxel_map_[position]->layer_init_num_ = layer_init_num;
+      lruInsert(position);
     }
   }
   for (auto iter = voxel_map_.begin(); iter != voxel_map_.end(); ++iter)
@@ -641,7 +647,11 @@ void VoxelMapManager::UpdateVoxelMap(const std::vector<pointWithVar> &input_poin
     }
     VOXEL_LOCATION position((int64_t)loc_xyz[0], (int64_t)loc_xyz[1], (int64_t)loc_xyz[2]);
     auto iter = voxel_map_.find(position);
-    if (iter != voxel_map_.end()) { voxel_map_[position]->UpdateOctoTree(p_v); }
+    if (iter != voxel_map_.end())
+    {
+      voxel_map_[position]->UpdateOctoTree(p_v);
+      lruTouch(position);
+    }
     else
     {
       VoxelOctoTree *octo_tree = new VoxelOctoTree(max_layer, 0, layer_init_num[0], max_points_num, planer_threshold);
@@ -652,6 +662,7 @@ void VoxelMapManager::UpdateVoxelMap(const std::vector<pointWithVar> &input_poin
       voxel_map_[position]->voxel_center_[1] = (0.5 + position.y) * voxel_size;
       voxel_map_[position]->voxel_center_[2] = (0.5 + position.z) * voxel_size;
       voxel_map_[position]->UpdateOctoTree(p_v);
+      lruInsert(position);
     }
   }
 }
@@ -974,6 +985,7 @@ void VoxelMapManager::clearMemOutOfMap(const int& x_max,const int& x_min,const i
     bool should_remove = loc.x > x_max || loc.x < x_min || loc.y > y_max || loc.y < y_min || loc.z > z_max || loc.z < z_min;
     if (should_remove){
       // last_delete_time = omp_get_wtime();
+      lruErase(loc);
       delete it->second;
       it = voxel_map_.erase(it);
       // delete_time += omp_get_wtime() - last_delete_time;
@@ -984,4 +996,45 @@ void VoxelMapManager::clearMemOutOfMap(const int& x_max,const int& x_min,const i
   }
   std::cout<<RED<<"[DEBUG]: Delete "<<delete_voxel_cout<<" root voxels"<<RESET<<"\n";
   // std::cout<<RED<<"[DEBUG]: Delete "<<delete_voxel_cout<<" voxels using "<<delete_time<<" s"<<RESET<<"\n";
+}
+
+void VoxelMapManager::lruTouch(const VOXEL_LOCATION &position)
+{
+  if (!lru_en_) return;
+  auto it = lru_map_.find(position);
+  if (it != lru_map_.end())
+  {
+    lru_list_.splice(lru_list_.begin(), lru_list_, it->second);
+    it->second = lru_list_.begin();
+  }
+}
+
+void VoxelMapManager::lruInsert(const VOXEL_LOCATION &position)
+{
+  if (!lru_en_) return;
+  lru_list_.push_front(position);
+  lru_map_[position] = lru_list_.begin();
+  while ((int)lru_list_.size() > lru_size_)
+  {
+    const VOXEL_LOCATION &back = lru_list_.back();
+    auto mit = voxel_map_.find(back);
+    if (mit != voxel_map_.end())
+    {
+      delete mit->second;
+      voxel_map_.erase(mit);
+    }
+    lru_map_.erase(back);
+    lru_list_.pop_back();
+  }
+}
+
+void VoxelMapManager::lruErase(const VOXEL_LOCATION &position)
+{
+  if (!lru_en_) return;
+  auto it = lru_map_.find(position);
+  if (it != lru_map_.end())
+  {
+    lru_list_.erase(it->second);
+    lru_map_.erase(it);
+  }
 }

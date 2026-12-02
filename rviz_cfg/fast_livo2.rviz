@@ -223,7 +223,7 @@ Visualization Manager:
       Enabled: true
       Name: Odometry
     - Alpha: 0
-      Buffer Length: 2
+      Buffer Length: 100
       Class: rviz_default_plugins/Path
       Color: 25; 255; 255
       Enabled: true

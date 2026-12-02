@@ -241,12 +241,55 @@ void VIOManager::insertPointIntoVoxelMap(VisualPoint *pt_new)
   {
     iter->second->voxel_points.push_back(pt_new);
     iter->second->count++;
+    lruTouch(position);
   }
   else
   {
     VOXEL_POINTS *ot = new VOXEL_POINTS(0);
     ot->voxel_points.push_back(pt_new);
     feat_map[position] = ot;
+    lruInsert(position);
+  }
+}
+
+void VIOManager::lruTouch(const VOXEL_LOCATION &position)
+{
+  if (!lru_en_) return;
+  auto it = lru_map_.find(position);
+  if (it != lru_map_.end())
+  {
+    lru_list_.splice(lru_list_.begin(), lru_list_, it->second);
+    it->second = lru_list_.begin();
+  }
+}
+
+void VIOManager::lruInsert(const VOXEL_LOCATION &position)
+{
+  if (!lru_en_) return;
+  lru_list_.push_front(position);
+  lru_map_[position] = lru_list_.begin();
+  while ((int)lru_list_.size() > lru_size_)
+  {
+    const VOXEL_LOCATION &back = lru_list_.back();
+    auto mit = feat_map.find(back);
+    if (mit != feat_map.end())
+    {
+      delete mit->second;
+      feat_map.erase(mit);
+    }
+    lru_map_.erase(back);
+    lru_list_.pop_back();
+  }
+}
+
+void VIOManager::lruErase(const VOXEL_LOCATION &position)
+{
+  if (!lru_en_) return;
+  auto it = lru_map_.find(position);
+  if (it != lru_map_.end())
+  {
+    lru_list_.erase(it->second);
+    lru_map_.erase(it);
   }
 }
 

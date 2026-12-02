@@ -22,7 +22,7 @@ def generate_launch_description():
     # Param use_rviz
     use_rviz_arg = DeclareLaunchArgument(
         "use_rviz",
-        default_value="False",
+        default_value="True",
         description="Whether to launch Rviz2",
     )
 
@@ -60,36 +60,36 @@ def generate_launch_description():
         #     shell=True
         # ),
 
-        # use parameter_blackboard as global parameters server and load camera params
-        Node(
-            package='demo_nodes_cpp',
-            executable='parameter_blackboard',
-            name='parameter_blackboard',
-            # namespace='laserMapping',
-            parameters=[
-                camera_params_file,
-            ],
-            output='screen'
-        ),
+        # # use parameter_blackboard as global parameters server and load camera params
+        # Node(
+        #     package='demo_nodes_cpp',
+        #     executable='parameter_blackboard',
+        #     name='parameter_blackboard',
+        #     # namespace='laserMapping',
+        #     parameters=[
+        #         camera_params_file,
+        #     ],
+        #     output='screen'
+        # ),
 
-        # republish compressed image to raw image
-        # https://robotics.stackexchange.com/questions/110939/how-do-i-remap-compressed-video-to-raw-video-in-ros2
-        # ros2 run image_transport republish compressed raw --ros-args --remap in:=/left_camera/image --remap out:=/left_camera/image
-        Node(
-            package="image_transport",
-            executable="republish",
-            name="republish",
-            arguments=[ # Array of strings/parametric arguments that will end up in process's argv
-                'compressed', 
-                'raw',
-            ],
-            remappings=[
-                ("in",  "/left_camera/image"), 
-                ("out", "/left_camera/image")
-            ],
-            output="screen",
-            respawn=use_respawn,
-        ),
+        # # republish compressed image to raw image
+        # # https://robotics.stackexchange.com/questions/110939/how-do-i-remap-compressed-video-to-raw-video-in-ros2
+        # # ros2 run image_transport republish compressed raw --ros-args --remap in:=/left_camera/image --remap out:=/left_camera/image
+        # Node(
+        #     package="image_transport",
+        #     executable="republish",
+        #     name="republish",
+        #     arguments=[ # Array of strings/parametric arguments that will end up in process's argv
+        #         'compressed', 
+        #         'raw',
+        #     ],
+        #     remappings=[
+        #         ("in",  "/left_camera/image"), 
+        #         ("out", "/left_camera/image")
+        #     ],
+        #     output="screen",
+        #     respawn=use_respawn,
+        # ),
         
         Node(
             package="fast_livo",
@@ -98,6 +98,7 @@ def generate_launch_description():
             parameters=[
                 avia_params_file,
             ],
+            additional_env={'MALLOC_TRIM_THRESHOLD_': '1073741824', 'MALLOC_ARENA_MAX': '4'},
             # https://docs.ros.org/en/humble/How-To-Guides/Getting-Backtraces-in-ROS-2.html
             prefix=[
                 # ("gdb -ex run --args"),
@@ -112,6 +113,7 @@ def generate_launch_description():
             executable="rviz2",
             name="rviz2",
             arguments=["-d", rviz_config_file],
+            prefix='nice',
             output="screen"
         ),
     ])

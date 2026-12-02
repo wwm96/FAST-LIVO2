@@ -71,6 +71,10 @@ local_map:
   half_map_size: 100
   sliding_thresh: 8
 
+lru_config:
+  lru_en: false
+  lru_size: 1000000
+
 uav:
   imu_rate_odom: false
   gravity_align_en: false

@@ -16,6 +16,7 @@ which is included as part of this source code package.
 #include "common_lib.h"
 #include <Eigen/Dense>
 #include <fstream>
+#include <list>
 #include <math.h>
 #include <mutex>
 #include <omp.h>
@@ -49,6 +50,10 @@ typedef struct VoxelMapConfig
   double sliding_thresh;
   bool map_sliding_en;
   int half_map_size;
+
+  // config of LRU memory management
+  bool lru_en;
+  int lru_size;
 } VoxelMapConfig;
 
 typedef struct PointToPlane
@@ -193,6 +198,12 @@ public:
   rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr voxel_map_pub_;
   std::unordered_map<VOXEL_LOCATION, VoxelOctoTree *> voxel_map_;
 
+  // LRU memory management (optional, bounded voxel map size)
+  bool lru_en_ = false;
+  int lru_size_ = 1000000;
+  std::list<VOXEL_LOCATION> lru_list_;
+  std::unordered_map<VOXEL_LOCATION, std::list<VOXEL_LOCATION>::iterator> lru_map_;
+
   PointCloudXYZI::Ptr feats_undistort_;
   PointCloudXYZI::Ptr feats_down_body_;
   PointCloudXYZI::Ptr feats_down_world_;
@@ -224,6 +235,8 @@ public:
     feats_undistort_.reset(new PointCloudXYZI());
     feats_down_body_.reset(new PointCloudXYZI());
     feats_down_world_.reset(new PointCloudXYZI());
+    lru_en_ = config_setting_.lru_en;
+    lru_size_ = config_setting_.lru_size;
   };
 
   void StateEstimation(StatesGroup &state_propagat);
@@ -244,6 +257,10 @@ public:
 
   void mapSliding();
   void clearMemOutOfMap(const int& x_max,const int& x_min,const int& y_max,const int& y_min,const int& z_max,const int& z_min );
+
+  void lruTouch(const VOXEL_LOCATION &position);
+  void lruInsert(const VOXEL_LOCATION &position);
+  void lruErase(const VOXEL_LOCATION &position);
 
 private:
   void GetUpdatePlane(const VoxelOctoTree *current_octo, const int pub_max_voxel_layer, std::vector<VoxelPlane> &plane_list);

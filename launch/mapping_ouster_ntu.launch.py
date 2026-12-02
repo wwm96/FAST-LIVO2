@@ -98,6 +98,7 @@ def generate_launch_description():
             parameters=[
                 avia_params_file,
             ],
+            additional_env={'MALLOC_TRIM_THRESHOLD_': '1073741824', 'MALLOC_ARENA_MAX': '4'},
             # https://docs.ros.org/en/humble/How-To-Guides/Getting-Backtraces-in-ROS-2.html
             prefix=[
                 # ("gdb -ex run --args"),
@@ -112,6 +113,7 @@ def generate_launch_description():
             executable="rviz2",
             name="rviz2",
             arguments=["-d", rviz_config_file],
+            prefix='nice',
             output="screen"
         ),
     ])

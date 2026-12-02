@@ -17,6 +17,7 @@ which is included as part of this source code package.
 #include "feature.h"
 #include <opencv2/imgproc/imgproc_c.h>
 #include <pcl/filters/voxel_grid.h>
+#include <list>
 #include <set>
 #include <vikit/math_utils.h>
 #include <vikit/robust_cost.h>
@@ -124,6 +125,13 @@ public:
 
   ofstream fout_camera, fout_colmap;
   unordered_map<VOXEL_LOCATION, VOXEL_POINTS *> feat_map;
+
+  // LRU memory management (optional, bounded visual map size)
+  bool lru_en_ = false;
+  int lru_size_ = 1000000;
+  std::list<VOXEL_LOCATION> lru_list_;
+  std::unordered_map<VOXEL_LOCATION, std::list<VOXEL_LOCATION>::iterator> lru_map_;
+
   unordered_map<VOXEL_LOCATION, int> sub_feat_map; 
   unordered_map<int, Warp *> warp_map;
   vector<VisualPoint *> retrieve_voxel_points;
@@ -161,6 +169,9 @@ public:
   void warpAffine(const Matrix2d &A_cur_ref, const cv::Mat &img_ref, const Vector2d &px_ref, const int level_ref, const int search_level,
                   const int pyramid_level, const int halfpatch_size, float *patch);
   void insertPointIntoVoxelMap(VisualPoint *pt_new);
+  void lruTouch(const VOXEL_LOCATION &position);
+  void lruInsert(const VOXEL_LOCATION &position);
+  void lruErase(const VOXEL_LOCATION &position);
   void plotTrackedPoints();
   void updateFrameState(StatesGroup state);
   void projectPatchFromRefToCur(const unordered_map<VOXEL_LOCATION, VoxelOctoTree *> &plane_map);
